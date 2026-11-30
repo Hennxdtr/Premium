@@ -2,7 +2,7 @@
     HennHub
     Compact Custom UI
     Auto Farm + Auto Collect
-    Fully custom UI, no external UI library
+    No WindUI
 ]]
 
 local Players = game:GetService("Players")
@@ -19,7 +19,6 @@ local C = {
     panel = Color3.fromRGB(32,35,43),
     panel2 = Color3.fromRGB(39,42,51),
     border = Color3.fromRGB(65,69,80),
-    outline = Color3.fromRGB(220,223,230),
     text = Color3.fromRGB(230,232,238),
     muted = Color3.fromRGB(145,150,163),
     green = Color3.fromRGB(75,145,112),
@@ -34,11 +33,6 @@ gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = playerGui
 
-local status = Instance.new("TextLabel")
-status.Name = "InternalStatus"
-status.Visible = false
-status.Parent = gui
-
 local function corner(obj,radius)
     local c = Instance.new("UICorner")
     c.CornerRadius = UDim.new(0,radius or 8)
@@ -48,7 +42,7 @@ end
 local function stroke(obj,color)
     local s = Instance.new("UIStroke")
     s.Color = color or C.border
-    s.Thickness = 0.65
+    s.Thickness = 1
     s.Parent = obj
 end
 
@@ -92,7 +86,7 @@ main.BackgroundColor3 = C.bg
 main.BorderSizePixel = 0
 main.Parent = gui
 corner(main,12)
-stroke(main,C.outline)
+stroke(main,C.border)
 
 local constraint = Instance.new("UISizeConstraint")
 constraint.MinSize = Vector2.new(300,340)
@@ -106,7 +100,6 @@ header.BackgroundColor3 = C.panel
 header.BorderSizePixel = 0
 header.Parent = main
 corner(header,12)
-stroke(header,C.outline)
 
 local title = label(
     header,"HennHub",
@@ -135,7 +128,6 @@ sidebar.BackgroundColor3 = C.panel
 sidebar.BorderSizePixel = 0
 sidebar.Parent = main
 corner(sidebar,9)
-stroke(sidebar,C.outline)
 
 label(
     sidebar,"MENU",
@@ -144,36 +136,25 @@ label(
 )
 
 local tab = button(
-    sidebar,"Auto PnB",
+    sidebar,"Auto Farm",
     UDim2.new(1,-10,0,32),
     UDim2.fromOffset(5,33),C.blue
 )
 tab.TextSize = 10
 
-local plantTab = button(sidebar,"Auto Farm",UDim2.new(1,-10,0,32),UDim2.fromOffset(5,70),C.panel2)
-plantTab.TextSize = 10
-
 local dfTab = button(
     sidebar,"Auto DF",
     UDim2.new(1,-10,0,32),
-    UDim2.fromOffset(5,107),C.panel2
+    UDim2.fromOffset(5,70),C.panel2
 )
 dfTab.TextSize = 10
 
 local miscTab = button(
     sidebar,"Misc",
     UDim2.new(1,-10,0,32),
-    UDim2.fromOffset(5,144),C.panel2
+    UDim2.fromOffset(5,107),C.panel2
 )
 miscTab.TextSize = 10
-
-local settingTab = button(sidebar,"Setting",UDim2.new(1,-10,0,32),UDim2.fromOffset(5,181),C.panel2)
-settingTab.TextSize = 10
-
--- Thin white outlines are reserved for navigation tabs.
-for _, navTab in ipairs({tab, plantTab, dfTab, miscTab, settingTab}) do
-    stroke(navTab, C.outline)
-end
 
 -- CONTENT
 local content = Instance.new("Frame")
@@ -183,10 +164,9 @@ content.BackgroundColor3 = C.panel
 content.BorderSizePixel = 0
 content.Parent = main
 corner(content,9)
-stroke(content,C.outline)
 
 local pageTitle = label(
-    content,"AUTO PNB",
+    content,"AUTO FARM",
     UDim2.new(1,-18,0,29),
     UDim2.fromOffset(10,5),13,C.text
 )
@@ -201,7 +181,6 @@ page.ScrollBarThickness = 3
 page.ScrollBarImageColor3 = C.border
 page.CanvasSize = UDim2.new(0,0,0,0)
 page.Parent = content
-local pnbPage = page
 
 local layout = Instance.new("UIListLayout")
 layout.Padding = UDim.new(0,7)
@@ -253,49 +232,21 @@ miscLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
     miscPage.CanvasSize = UDim2.new(0,0,0,miscLayout.AbsoluteContentSize.Y+8)
 end)
 
-local function newScrollPage()
-    local f = Instance.new("ScrollingFrame")
-    f.Position = UDim2.fromOffset(7,37)
-    f.Size = UDim2.new(1,-14,1,-44)
-    f.BackgroundTransparency = 1
-    f.BorderSizePixel = 0
-    f.ScrollBarThickness = 3
-    f.ScrollBarImageColor3 = C.border
-    f.CanvasSize = UDim2.new(0,0,0,0)
-    f.Visible = false
-    f.Parent = content
-    local l = Instance.new("UIListLayout")
-    l.Padding = UDim.new(0,7)
-    l.SortOrder = Enum.SortOrder.LayoutOrder
-    l.Parent = f
-    l:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-        f.CanvasSize = UDim2.new(0,0,0,l.AbsoluteContentSize.Y+8)
-    end)
-    return f
-end
-local plantPage = newScrollPage()
-local settingPage = newScrollPage()
-
 local function switchPage(which)
-    local pages = {
-        pnb = pnbPage, plant = plantPage, df = dfPage,
-        misc = miscPage, setting = settingPage
-    }
-    for key, frame in pairs(pages) do frame.Visible = key == which end
-    local names = {pnb="AUTO PNB", plant="AUTO FARM", df="AUTO DF", misc="MISC", setting="SETTING"}
-    pageTitle.Text = names[which] or "HENNHUB"
-    tab.BackgroundColor3 = which == "pnb" and C.blue or C.panel2
-    plantTab.BackgroundColor3 = which == "plant" and C.blue or C.panel2
-    dfTab.BackgroundColor3 = which == "df" and C.blue or C.panel2
-    miscTab.BackgroundColor3 = which == "misc" and C.blue or C.panel2
-    settingTab.BackgroundColor3 = which == "setting" and C.blue or C.panel2
+    local isDF = which == "df"
+    local isMisc = which == "misc"
+    page.Visible = not isDF and not isMisc
+    dfPage.Visible = isDF
+    miscPage.Visible = isMisc
+    pageTitle.Text = isDF and "AUTO DF" or (isMisc and "MISC" or "AUTO FARM")
+    tab.BackgroundColor3 = (not isDF and not isMisc) and C.blue or C.panel2
+    dfTab.BackgroundColor3 = isDF and C.blue or C.panel2
+    miscTab.BackgroundColor3 = isMisc and C.blue or C.panel2
 end
 
-tab.Activated:Connect(function() switchPage("pnb") end)
-plantTab.Activated:Connect(function() switchPage("plant") end)
+tab.Activated:Connect(function() switchPage("farm") end)
 dfTab.Activated:Connect(function() switchPage("df") end)
 miscTab.Activated:Connect(function() switchPage("misc") end)
-settingTab.Activated:Connect(function() switchPage("setting") end)
 
 -- SECTION: CENTERED TITLE, NO GRAY BACKGROUND
 local function section(text)
@@ -303,7 +254,6 @@ local function section(text)
     box.Size = UDim2.new(1,-2,0,27)
     box.BackgroundTransparency = 1
     box.BorderSizePixel = 0
-    box:SetAttribute("HennHubSection", true)
     box.Parent = page
 
     local heading = label(
@@ -329,6 +279,7 @@ local function makeInput(placeholder)
     box.ClearTextOnFocus = false
     box.Parent = page
     corner(box,7)
+    stroke(box,C.border)
     return box
 end
 
@@ -366,6 +317,29 @@ local function makeToggle(name, callback)
     end)
     return setState
 end
+
+-- STAT
+section("STAT")
+
+local statusRow = Instance.new("Frame")
+statusRow.Size = UDim2.new(1,-2,0,34)
+statusRow.BackgroundColor3 = C.panel2
+statusRow.BorderSizePixel = 0
+statusRow.Parent = page
+corner(statusRow,7)
+
+label(
+    statusRow,"STATUS",
+    UDim2.new(.5,0,1,0),
+    UDim2.fromOffset(9,0),11,C.muted
+)
+
+local status = label(
+    statusRow,"IDLE",
+    UDim2.new(.5,-9,1,0),
+    UDim2.new(.5,0,0,0),11,C.red
+)
+status.TextXAlignment = Enum.TextXAlignment.Right
 
 -- GRID 5x5
 section("GRID")
@@ -427,12 +401,19 @@ for row = -2,2 do
     end
 end
 
--- BLOCK ID
-section("BLOCK")
-local blockInput = makeInput("Block ID")
+-- BLOCK ID (tetap dipakai Auto Farm untuk PLACE/BREAK item tertentu)
+section("BLOCK ID")
+local blockInput = makeInput("Enter Block ID")
+
+-- AUTO BREAK tanpa Item ID: target diambil dari tile yang dipilih pada grid.
+section("AUTO BREAK")
+local autoBreakEnabled = false
+local setAutoBreakToggle = makeToggle("Enable Auto Break (No ID)", function(on)
+    autoBreakEnabled = on
+end)
 
 -- ATTACK SPEED
-section("SPEED")
+section("ATTACK SPEED")
 
 local speedRow = Instance.new("Frame")
 speedRow.Size = UDim2.new(1,-2,0,45)
@@ -512,7 +493,7 @@ UIS.InputEnded:Connect(function(input)
 end)
 
 -- AUTO FARM
-section("AUTO PNB")
+section("AUTO FARM")
 
 local farmEnabled = false
 local collectEnabled = false
@@ -526,7 +507,7 @@ farmRow.Parent = page
 corner(farmRow,7)
 
 label(
-    farmRow,"Auto Farm",
+    farmRow,"Enable Auto Farm",
     UDim2.new(1,-60,1,0),
     UDim2.fromOffset(9,0),11,C.text
 )
@@ -538,17 +519,20 @@ local farmButton = button(
 )
 farmButton.TextSize = 10
 
-local function setFarmEnabled(on)
-    farmEnabled = on and true or false
+farmButton.Activated:Connect(function()
+    farmEnabled = not farmEnabled
     farmButton.Text = farmEnabled and "ON" or "OFF"
     farmButton.BackgroundColor3 = farmEnabled and C.green or C.red
-    if not farmEnabled and setCollectToggle then setCollectToggle(false) end
-end
-farmButton.Activated:Connect(function() setFarmEnabled(not farmEnabled) end)
+    status.Text = farmEnabled and "ON" or "IDLE"
+    status.TextColor3 = farmEnabled and C.green or C.red
+    if not farmEnabled then
+        setCollectToggle(false)
+    end
+end)
 
 -- AUTO COLLECT
-section("COLLECT")
-setCollectToggle = makeToggle("Auto Collect", function(on)
+section("AUTO COLLECT")
+setCollectToggle = makeToggle("Enable Auto Collect", function(on)
     if on and not farmEnabled then
         collectEnabled = false
         if setCollectToggle then setCollectToggle(false) end
@@ -557,21 +541,18 @@ setCollectToggle = makeToggle("Auto Collect", function(on)
     end
 end)
 
--- AUTO PLANT / HARVEST: controls live in the dedicated Auto Farm tab.
-page = plantPage
-section("AUTO PLANT")
+-- AUTO PLANT / HARVEST: ID dimasukkan langsung, tanpa /gs atau /bid.
+section("AUTO PLANT / HARVEST")
 local seedInput = makeInput("Seed ID")
+local harvestInput = makeInput("Harvest ID (ID tanaman matang)")
 local plantEnabled, harvestEnabled = false, false
 local setPlantToggle, setHarvestToggle
-setPlantToggle = makeToggle("Auto Plant", function(on)
+setPlantToggle = makeToggle("Enable Auto Plant", function(on)
     plantEnabled = on
 end)
-section("HARVEST")
-local harvestInput = makeInput("Harvest ID")
-setHarvestToggle = makeToggle("Harvest", function(on)
+setHarvestToggle = makeToggle("Enable Auto Harvest", function(on)
     harvestEnabled = on
 end)
-page = pnbPage
 
 -- AUTO DF UI (separate tab)
 local function dfSection(text)
@@ -579,7 +560,6 @@ local function dfSection(text)
     box.Size = UDim2.new(1,-2,0,27)
     box.BackgroundTransparency = 1
     box.BorderSizePixel = 0
-    box:SetAttribute("HennHubSection", true)
     box.Parent = dfPage
     local heading = label(box,text,UDim2.new(1,-15,1,0),UDim2.fromOffset(9,0),10,C.text)
     heading.Font = Enum.Font.GothamBold
@@ -600,10 +580,10 @@ local function dfInfoRow(titleText)
     return value
 end
 
-dfSection("POSITION")
-local dfXValue = dfInfoRow("X")
-local dfYValue = dfInfoRow("Y")
-dfSection("DIRT")
+dfSection("CHARACTER POSITION")
+local dfXValue = dfInfoRow("POSITION X")
+local dfYValue = dfInfoRow("POSITION Y")
+dfSection("DIRT FARM")
 local dfDescription = Instance.new("TextLabel")
 dfDescription.Size = UDim2.new(1,-2,0,54)
 dfDescription.BackgroundColor3 = C.panel2
@@ -615,9 +595,9 @@ dfDescription.TextWrapped = true
 dfDescription.Text = "Area X: 1-98 | Lane Y: 38, 40, 42... sampai bawah. Arah lane bergantian kanan-kiri."
 dfDescription.Parent = dfPage
 corner(dfDescription,7)
-local dfStatus = dfInfoRow("STATUS")
+local dfStatus = dfInfoRow("DF STATUS")
 local dfEnabled = false
-local dfButton = button(dfPage,"START",UDim2.new(1,-2,0,36),UDim2.new(),C.green)
+local dfButton = button(dfPage,"START AUTO DF",UDim2.new(1,-2,0,36),UDim2.new(),C.green)
 dfButton.TextSize = 11
 local dfStopHint = label(dfPage,"Matikan tombol untuk menghentikan proses.",UDim2.new(1,-4,0,22),UDim2.new(),10,C.muted)
 dfStopHint.TextXAlignment = Enum.TextXAlignment.Center
@@ -632,7 +612,6 @@ local function miscSection(text)
     box.Size = UDim2.new(1,-2,0,27)
     box.BackgroundTransparency = 1
     box.BorderSizePixel = 0
-    box:SetAttribute("HennHubSection", true)
     box.Parent = miscPage
     local heading = label(box,text,UDim2.new(1,-15,1,0),UDim2.fromOffset(9,0),10,C.text)
     heading.Font = Enum.Font.GothamBold
@@ -640,13 +619,13 @@ local function miscSection(text)
 end
 
 miscSection("ANTI LAVA")
-local antiLavaButton = button(miscPage,"LAVA: OFF",UDim2.new(1,-2,0,36),UDim2.new(),C.green)
+local antiLavaButton = button(miscPage,"ANTI LAVA: OFF",UDim2.new(1,-2,0,36),UDim2.new(),C.green)
 antiLavaButton.TextSize = 11
 local antiLavaHint = label(miscPage,"Mencegah efek hazard seperti lava, spike, dan api.",UDim2.new(1,-4,0,27),UDim2.new(),10,C.muted)
 antiLavaHint.TextXAlignment = Enum.TextXAlignment.Center
 
 local function refreshAntiLavaButton()
-    antiLavaButton.Text = antiLavaOn and "LAVA: ON" or "LAVA: OFF"
+    antiLavaButton.Text = antiLavaOn and "ANTI LAVA: ON" or "ANTI LAVA: OFF"
     antiLavaButton.BackgroundColor3 = antiLavaOn and C.red or C.green
 end
 
@@ -670,7 +649,7 @@ local growScanButton = button(miscPage,"OPEN GROWSCAN",UDim2.new(1,-2,0,36),UDim
 growScanButton.TextSize = 11
 local growScanHint = label(miscPage,"Buka atau tutup UI GrowScan bawaan game.",UDim2.new(1,-4,0,24),UDim2.new(),10,C.muted)
 growScanHint.TextXAlignment = Enum.TextXAlignment.Center
-miscSection("ITEM ID")
+miscSection("CHECK ITEM ID")
 local miscItemInput = Instance.new("TextBox")
 miscItemInput.Size = UDim2.new(1,-2,0,34)
 miscItemInput.BackgroundColor3 = C.panel2
@@ -684,7 +663,8 @@ miscItemInput.Font = Enum.Font.Gotham
 miscItemInput.ClearTextOnFocus = false
 miscItemInput.Parent = miscPage
 corner(miscItemInput,7)
-local checkIdButton = button(miscPage,"ITEM ID",UDim2.new(1,-2,0,34),UDim2.new(),C.blue)
+stroke(miscItemInput,C.border)
+local checkIdButton = button(miscPage,"CHECK ITEM ID",UDim2.new(1,-2,0,34),UDim2.new(),C.blue)
 checkIdButton.TextSize = 11
 local itemIdResult = Instance.new("TextLabel")
 itemIdResult.Size = UDim2.new(1,-2,0,48)
@@ -697,334 +677,6 @@ itemIdResult.TextSize = 11
 itemIdResult.TextWrapped = true
 itemIdResult.Parent = miscPage
 corner(itemIdResult,7)
-
--- SETTING: named configs with persistent storage (executor file APIs)
-local function settingSection(text)
-    local h = label(settingPage,text,UDim2.new(1,-4,0,25),UDim2.new(),10,C.text)
-    h:SetAttribute("HennHubSection", true)
-    h.Font = Enum.Font.GothamBold
-    h.TextXAlignment = Enum.TextXAlignment.Center
-end
-local function settingInput(placeholder)
-    local box = Instance.new("TextBox")
-    box.Size = UDim2.new(1,-2,0,34)
-    box.BackgroundColor3 = C.panel2
-    box.BorderSizePixel = 0
-    box.Text = ""
-    box.PlaceholderText = placeholder
-    box.PlaceholderColor3 = C.muted
-    box.TextColor3 = C.text
-    box.TextSize = 11
-    box.Font = Enum.Font.Gotham
-    box.ClearTextOnFocus = false
-    box.Parent = settingPage
-    return box
-end
-settingSection("CONFIGURATION MANAGER")
-local configNameInput = settingInput("Nama config, contoh: Farm-01")
-local configLoadInput = settingInput("Nama config yang ingin di-load")
-local configStatus = label(settingPage,"Config belum disimpan.",UDim2.new(1,-4,0,32),UDim2.new(),10,C.muted)
-configStatus.TextWrapped = true
-local saveConfigButton = button(settingPage,"SAVE",UDim2.new(1,-2,0,34),UDim2.new(),C.blue)
-local loadConfigButton = button(settingPage,"LOAD",UDim2.new(1,-2,0,34),UDim2.new(),C.green)
-local autoLoadButton = button(settingPage,"AUTO LOAD: OFF",UDim2.new(1,-2,0,34),UDim2.new(),C.red)
-local autoLoadEnabled = false
-local CONFIG_DIR = "HennHub/Configs"
-local AUTO_FILE = "HennHub/auto-load.json"
-local HttpService = game:GetService("HttpService")
-local function storageReady()
-    return type(makefolder)=="function" and type(writefile)=="function"
-        and type(readfile)=="function" and type(isfile)=="function"
-end
-local function ensureConfigFolder()
-    if type(isfolder)=="function" then
-        if not isfolder("HennHub") then pcall(makefolder,"HennHub") end
-        if not isfolder(CONFIG_DIR) then pcall(makefolder,CONFIG_DIR) end
-    else
-        pcall(makefolder,"HennHub")
-        pcall(makefolder,CONFIG_DIR)
-    end
-end
-local function cleanConfigName(name)
-    name = tostring(name or ""):gsub("[^%w%-%_ ]", ""):gsub("^%s+", ""):gsub("%s+$", "")
-    return name:sub(1,32)
-end
-local function configPath(name) return CONFIG_DIR.."/"..name..".json" end
-local function captureConfig()
-    local grid = {}
-    for key, enabled in pairs(selectedCells) do if enabled then grid[#grid+1] = key end end
-    return {
-        blockId=blockInput.Text, seedId=seedInput.Text, harvestId=harvestInput.Text,
-        speed=speed, selectedCells=grid,
-        farmEnabled=farmEnabled, collectEnabled=collectEnabled,
-        plantEnabled=plantEnabled, harvestEnabled=harvestEnabled
-    }
-end
-local function applyConfig(data)
-    if type(data)~="table" then return false,"Format config tidak valid" end
-    blockInput.Text = tostring(data.blockId or "")
-    seedInput.Text = tostring(data.seedId or "")
-    harvestInput.Text = tostring(data.harvestId or "")
-    if type(data.speed)=="number" then
-        speed = math.clamp(data.speed,0.05,1)
-        speedText.Text = string.format("%.2fs",speed)
-        local ratio = math.clamp((speed-0.05)/0.95,0,1)
-        fill.Size = UDim2.new(ratio,0,1,0)
-    end
-    for key in pairs(selectedCells) do selectedCells[key] = false end
-    for _, key in ipairs(type(data.selectedCells)=="table" and data.selectedCells or {}) do
-        if selectedCells[key] ~= nil then selectedCells[key] = true end
-    end
-    for _, cell in ipairs(gridHolder:GetChildren()) do
-        if cell:IsA("TextButton") and cell.Name:match("^Cell_") then
-            local row,col = cell.Name:match("Cell_([^_]+)_([^_]+)")
-            local key = tostring(row)..","..tostring(col)
-            if selectedCells[key] ~= nil then cell.BackgroundColor3 = selectedCells[key] and C.green or C.grid end
-        end
-    end
-    if setFarmEnabled then setFarmEnabled(data.farmEnabled == true) end
-    if setCollectToggle then setCollectToggle(data.collectEnabled == true) end
-    if setPlantToggle then setPlantToggle(data.plantEnabled == true) end
-    if setHarvestToggle then setHarvestToggle(data.harvestEnabled == true) end
-    return true
-end
-local function loadNamedConfig(name)
-    if not storageReady() then return false,"Executor tidak menyediakan file API" end
-    name = cleanConfigName(name)
-    if name == "" then return false,"Masukkan nama config" end
-    local path = configPath(name)
-    if not isfile(path) then return false,"Config tidak ditemukan: "..name end
-    local ok, data = pcall(function() return HttpService:JSONDecode(readfile(path)) end)
-    if not ok then return false,"File config rusak" end
-    local applied, reason = applyConfig(data)
-    if applied then configLoadInput.Text = name end
-    return applied, reason
-end
-saveConfigButton.Activated:Connect(function()
-    if not storageReady() then configStatus.Text = "Executor tidak mendukung writefile/readfile/makefolder." return end
-    local name = cleanConfigName(configNameInput.Text)
-    if name == "" then configStatus.Text = "Isi nama config terlebih dahulu." return end
-    local ok, err = pcall(function()
-        ensureConfigFolder()
-        writefile(configPath(name),HttpService:JSONEncode(captureConfig()))
-    end)
-    configStatus.Text = ok and ("Tersimpan: "..name) or ("Gagal save: "..tostring(err))
-    if ok then configLoadInput.Text = name end
-end)
-loadConfigButton.Activated:Connect(function()
-    local ok, reason = loadNamedConfig(configLoadInput.Text)
-    configStatus.Text = ok and ("Berhasil load: "..cleanConfigName(configLoadInput.Text)) or tostring(reason)
-end)
-autoLoadButton.Activated:Connect(function()
-    if not storageReady() then configStatus.Text = "Executor tidak mendukung penyimpanan file." return end
-    autoLoadEnabled = not autoLoadEnabled
-    autoLoadButton.Text = autoLoadEnabled and "AUTO LOAD: ON" or "AUTO LOAD: OFF"
-    autoLoadButton.BackgroundColor3 = autoLoadEnabled and C.green or C.red
-    pcall(function()
-        ensureConfigFolder()
-        if autoLoadEnabled then
-            local name = cleanConfigName(configLoadInput.Text ~= "" and configLoadInput.Text or configNameInput.Text)
-            if name == "" then error("Pilih nama config untuk Auto Load") end
-            writefile(AUTO_FILE,HttpService:JSONEncode({name=name,enabled=true}))
-            configStatus.Text = "Auto Load aktif untuk: "..name
-        else
-            writefile(AUTO_FILE,HttpService:JSONEncode({enabled=false}))
-            configStatus.Text = "Auto Load dimatikan."
-        end
-    end)
-end)
--- Restore selected config on each script execution. The executor must still auto-execute this script.
-task.defer(function()
-    if not storageReady() then return end
-    pcall(function()
-        ensureConfigFolder()
-        if isfile(AUTO_FILE) then
-            local state = HttpService:JSONDecode(readfile(AUTO_FILE))
-            if type(state)=="table" and state.enabled and state.name then
-                autoLoadEnabled = true
-                autoLoadButton.Text = "AUTO LOAD: ON"
-                autoLoadButton.BackgroundColor3 = C.green
-                local ok, reason = loadNamedConfig(state.name)
-                configStatus.Text = ok and ("Auto-loaded: "..state.name) or tostring(reason)
-            end
-        end
-    end)
-end)
-
--- HANDMADE GROUPBOX LAYOUT (no external UI library)
--- Rebuilds each tab into rounded cards and balanced left/right columns.
-local function makeGroupCard(parent, titleText, items, width)
-    local card = Instance.new("Frame")
-    card.Name = "Group_" .. tostring(titleText):gsub("%W+", "")
-    card.Size = width or UDim2.new(1, 0, 0, 0)
-    card.AutomaticSize = Enum.AutomaticSize.Y
-    card.BackgroundColor3 = Color3.fromRGB(30, 34, 43)
-    card.BorderSizePixel = 0
-    card.Parent = parent
-    corner(card, 9)
-    stroke(card, C.outline)
-
-    local pad = Instance.new("UIPadding")
-    pad.PaddingTop = UDim.new(0, 8)
-    pad.PaddingBottom = UDim.new(0, 8)
-    pad.PaddingLeft = UDim.new(0, 8)
-    pad.PaddingRight = UDim.new(0, 8)
-    pad.Parent = card
-
-    local cardLayout = Instance.new("UIListLayout")
-    cardLayout.Padding = UDim.new(0, 8)
-    cardLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    cardLayout.Parent = card
-
-    local heading = Instance.new("TextLabel")
-    heading.Name = "GroupTitle"
-    heading.Size = UDim2.new(1, -16, 0, 18)
-    heading.BackgroundTransparency = 1
-    heading.Font = Enum.Font.GothamBold
-    heading.Text = tostring(titleText):upper()
-    heading.TextSize = 10
-    heading.TextColor3 = C.blue
-    heading.TextXAlignment = Enum.TextXAlignment.Left
-    heading.Parent = card
-
-    local body = Instance.new("Frame")
-    body.Name = "GroupContent"
-    body.Size = UDim2.new(1, -16, 0, 0)
-    body.AutomaticSize = Enum.AutomaticSize.Y
-    body.BackgroundTransparency = 1
-    body.Parent = card
-
-    local bodyLayout = Instance.new("UIListLayout")
-    bodyLayout.Padding = UDim.new(0, 6)
-    bodyLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    bodyLayout.Parent = body
-
-    for index, item in ipairs(items) do
-        item.LayoutOrder = index
-        item.Parent = body
-        if item:IsA("GuiObject") then
-            item.Position = UDim2.new(0, 0, 0, 0)
-            item.Size = UDim2.new(1, 0, item.Size.Y.Scale, item.Size.Y.Offset)
-        end
-    end
-    return card
-end
-
-local function rebuildAsGroupboxes(scroll, pageName)
-    local original = scroll:GetChildren()
-    local groups, current = {}, nil
-
-    -- Remove the old single-column list layout before moving controls.
-    for _, child in ipairs(original) do
-        if child:IsA("UIListLayout") then child:Destroy() end
-    end
-
-    for _, child in ipairs(original) do
-        if child.Parent == scroll and child:GetAttribute("HennHubSection") then
-            local titleText = child:IsA("TextLabel") and child.Text or "SECTION"
-            if child:IsA("Frame") then
-                local titleLabel = child:FindFirstChildWhichIsA("TextLabel")
-                if titleLabel then titleText = titleLabel.Text end
-            end
-            current = {title = titleText, items = {}}
-            table.insert(groups, current)
-            child:Destroy()
-        elseif child.Parent == scroll and child:IsA("GuiObject") then
-            if not current then
-                current = {title = "GENERAL", items = {}}
-                table.insert(groups, current)
-            end
-            table.insert(current.items, child)
-        end
-    end
-
-    local rootLayout = Instance.new("UIListLayout")
-    rootLayout.Padding = UDim.new(0, 7)
-    rootLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    rootLayout.Parent = scroll
-
-    local fullWidthGroups = {}
-    local columnGroups = {}
-    for _, group in ipairs(groups) do
-        if #group.items > 0 then
-            if #groups == 1 or group.title:upper() == "GRID" then
-                table.insert(fullWidthGroups, group)
-            else
-                table.insert(columnGroups, group)
-            end
-        end
-    end
-
-    local order = 0
-    for _, group in ipairs(fullWidthGroups) do
-        order += 1
-        local card = makeGroupCard(scroll, group.title, group.items)
-        card.LayoutOrder = order
-    end
-
-    if #columnGroups > 0 then
-        local holder = Instance.new("Frame")
-        holder.Name = "GroupboxColumns"
-        holder.Size = UDim2.new(1, 0, 0, 0)
-        holder.BackgroundTransparency = 1
-        holder.BorderSizePixel = 0
-        holder.LayoutOrder = order + 1
-        holder.Parent = scroll
-
-        local left = Instance.new("Frame")
-        left.Name = "LeftColumn"
-        left.Position = UDim2.new(0, 0, 0, 0)
-        left.Size = UDim2.new(0.5, -5, 0, 0)
-        left.AutomaticSize = Enum.AutomaticSize.Y
-        left.BackgroundTransparency = 1
-        left.Parent = holder
-
-        local right = Instance.new("Frame")
-        right.Name = "RightColumn"
-        right.Position = UDim2.new(0.5, 5, 0, 0)
-        right.Size = UDim2.new(0.5, -5, 0, 0)
-        right.AutomaticSize = Enum.AutomaticSize.Y
-        right.BackgroundTransparency = 1
-        right.Parent = holder
-
-        local leftLayout = Instance.new("UIListLayout")
-        leftLayout.Padding = UDim.new(0, 7)
-        leftLayout.SortOrder = Enum.SortOrder.LayoutOrder
-        leftLayout.Parent = left
-        local rightLayout = Instance.new("UIListLayout")
-        rightLayout.Padding = UDim.new(0, 7)
-        rightLayout.SortOrder = Enum.SortOrder.LayoutOrder
-        rightLayout.Parent = right
-
-        for index, group in ipairs(columnGroups) do
-            local target = (index % 2 == 1) and left or right
-            local card = makeGroupCard(target, group.title, group.items, UDim2.new(1, 0, 0, 0))
-            card.LayoutOrder = math.ceil(index / 2)
-        end
-
-        local function updateColumns()
-            local height = math.max(leftLayout.AbsoluteContentSize.Y, rightLayout.AbsoluteContentSize.Y)
-            holder.Size = UDim2.new(1, 0, 0, height)
-            scroll.CanvasSize = UDim2.new(0, 0, 0, rootLayout.AbsoluteContentSize.Y + 10)
-        end
-        leftLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateColumns)
-        rightLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateColumns)
-        holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateColumns)
-    end
-
-    rootLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-        scroll.CanvasSize = UDim2.new(0, 0, 0, rootLayout.AbsoluteContentSize.Y + 10)
-    end)
-    task.defer(function()
-        scroll.CanvasSize = UDim2.new(0, 0, 0, rootLayout.AbsoluteContentSize.Y + 10)
-    end)
-end
-
-rebuildAsGroupboxes(pnbPage, "Auto PnB")
-rebuildAsGroupboxes(plantPage, "Auto Farm")
-rebuildAsGroupboxes(dfPage, "Auto DF")
-rebuildAsGroupboxes(miscPage, "Misc")
-rebuildAsGroupboxes(settingPage, "Setting")
 
 -- FLOATING BUTTON
 local openButton = button(
@@ -1039,6 +691,7 @@ openButton.TextColor3 = C.green
 openButton.TextSize = 20
 openButton.Font = Enum.Font.GothamBold
 corner(openButton,50)
+stroke(openButton,C.green)
 
 local function hideWindow()
     main.Visible = false
@@ -1760,6 +1413,111 @@ local function breakCell(world, id, cell, cancel, delay)
     return tileValue(world, layer, cell.x, cell.y) ~= id
 end
 
+----------------------------------------------------------------
+-- AUTO BREAK MANUAL: tidak memakai Item ID dan tidak menggerakkan
+-- karakter. Posisi grid dihitung ulang dari posisi pemain setiap loop,
+-- jadi area target ikut bergeser saat pemain berjalan sendiri.
+----------------------------------------------------------------
+local autoBreakToken = 0
+local autoBreakRunning = false
+
+local function runAutoBreak(token)
+    local hit = findGameFn("hit")
+    if not hit then
+        status.Text = "HIT NOT FOUND"
+        status.TextColor3 = C.red
+        return
+    end
+
+    local function cancelled()
+        return token ~= autoBreakToken or not autoBreakEnabled
+    end
+
+    while not cancelled() do
+        local world = getWorld()
+        if not world then
+            status.Text = "NO WORLD"
+            break
+        end
+
+        local px, py, facing = getGrid()
+        if not px then
+            status.Text = "NO POSITION"
+            task.wait(0.2)
+            continue
+        end
+
+        local anchor = {
+            x = math.floor(px),
+            y = math.floor(py - 0.475),
+            facing = facing,
+        }
+        local cells = farmCells(world, anchor)
+        if #cells == 0 then
+            status.Text = "SELECT GRID"
+            task.wait(0.2)
+            continue
+        end
+
+        status.Text = "AUTO BREAK"
+        status.TextColor3 = C.green
+        for _, cell in ipairs(cells) do
+            if cancelled() then break end
+            if inBounds(world, cell.x, cell.y) then
+                -- Ambil tile yang sedang ada di koordinat itu, tanpa ID input.
+                local fg = tileValue(world, "fg", cell.x, cell.y)
+                local bg = tileValue(world, "bg", cell.x, cell.y)
+                local targetId, layer
+                if type(fg) == "number" and fg ~= 0 then
+                    targetId, layer = fg, "fg"
+                elseif type(bg) == "number" and bg ~= 0 then
+                    targetId, layer = bg, "bg"
+                end
+
+                -- Background hanya dipukul jika foreground kosong.
+                if targetId and (layer ~= "bg" or tileValue(world, "fg", cell.x, cell.y) == 0) then
+                    local started = os.clock()
+                    while not cancelled()
+                        and tileValue(world, layer, cell.x, cell.y) == targetId
+                        and os.clock() - started < 2.5 do
+                        pcall(hit, cell.x, cell.y, true)
+                        task.wait(math.max(0.05, speed))
+                    end
+                end
+            end
+        end
+        task.wait(0.08)
+    end
+end
+
+task.spawn(function()
+    local wasOn = false
+    while gui.Parent do
+        if autoBreakEnabled and not wasOn then
+            autoBreakToken += 1
+            local token = autoBreakToken
+            autoBreakRunning = true
+            task.spawn(function()
+                local ok, err = pcall(runAutoBreak, token)
+                if not ok then warn("[HennHub] Auto Break error: " .. tostring(err)) end
+                if autoBreakToken == token then
+                    autoBreakRunning = false
+                    autoBreakEnabled = false
+                    if setAutoBreakToggle then setAutoBreakToggle(false) end
+                    status.Text = "IDLE"
+                    status.TextColor3 = C.red
+                end
+            end)
+        elseif not autoBreakEnabled and wasOn then
+            autoBreakToken += 1
+            status.Text = "IDLE"
+            status.TextColor3 = C.red
+        end
+        wasOn = autoBreakEnabled
+        task.wait(0.1)
+    end
+end)
+
 -- AUTO DF: pinggir dibuka dari posisi X=1 / X=98,
 -- lalu target lane mencakup Dirt, Cave Background, Lava, dan Rock.
 local dfToken = 0
@@ -1795,7 +1553,7 @@ local function runAutoDF(token)
         dfStatus.Text = "WORLD / NAV ERROR"
         if token == dfToken then
             dfEnabled = false
-            dfButton.Text = "START"
+            dfButton.Text = "START AUTO DF"
             dfButton.BackgroundColor3 = C.green
         end
         return
@@ -1813,7 +1571,7 @@ local function runAutoDF(token)
         dfStatus.Text = "DIRT / HIT NOT FOUND"
         if token == dfToken then
             dfEnabled = false
-            dfButton.Text = "START"
+            dfButton.Text = "START AUTO DF"
             dfButton.BackgroundColor3 = C.green
         end
         return
@@ -2115,7 +1873,7 @@ local function runAutoDF(token)
 
     if token == dfToken then
         dfEnabled = false
-        dfButton.Text = "START"
+        dfButton.Text = "START AUTO DF"
         dfButton.BackgroundColor3 = C.green
         dfStatus.Text = cancelled() and "STOPPED" or "COMPLETE"
     end
@@ -2125,14 +1883,14 @@ dfButton.Activated:Connect(function()
     if dfEnabled then
         dfEnabled = false
         dfToken += 1
-        dfButton.Text = "START"
+        dfButton.Text = "START AUTO DF"
         dfButton.BackgroundColor3 = C.green
         dfStatus.Text = "STOPPED"
     else
         dfEnabled = true
         dfToken += 1
         local token = dfToken
-        dfButton.Text = "STOP"
+        dfButton.Text = "STOP AUTO DF"
         dfButton.BackgroundColor3 = C.red
         dfStatus.Text = "STARTING"
         task.spawn(function()
@@ -2141,7 +1899,7 @@ dfButton.Activated:Connect(function()
                 warn("[HennHub] Auto DF error: " .. tostring(err))
                 if token == dfToken then
                     dfEnabled = false
-                    dfButton.Text = "START"
+                    dfButton.Text = "START AUTO DF"
                     dfButton.BackgroundColor3 = C.green
                     dfStatus.Text = "ERROR"
                 end
