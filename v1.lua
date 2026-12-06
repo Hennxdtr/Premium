@@ -1,0 +1,235 @@
+local CoreGui = game:GetService("CoreGui")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Net = ReplicatedStorage
+    :WaitForChild("Sprout")
+    :WaitForChild("Net")
+    :WaitForChild("Net")
+
+local old = CoreGui:FindFirstChild("HennHub")
+if old then old:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "HennHub"
+gui.ResetOnSpawn = false
+gui.Parent = CoreGui
+
+local frame = Instance.new("Frame")
+frame.Parent = gui
+frame.Size = UDim2.fromOffset(290,280)
+frame.Position = UDim2.new(0.5,-145,0.5,-140)
+frame.BackgroundColor3 = Color3.fromRGB(25,27,33)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+
+local function makeText(parent,text,pos,size)
+    local t = Instance.new("TextLabel")
+    t.Parent = parent
+    t.Text = text
+    t.Position = pos
+    t.Size = size
+    t.BackgroundTransparency = 1
+    t.TextColor3 = Color3.new(1,1,1)
+    t.Font = Enum.Font.GothamBold
+    t.TextSize = 11
+    return t
+end
+
+local title = makeText(
+    frame,
+    "HennHub | Own A World",
+    UDim2.fromOffset(0,0),
+    UDim2.new(1,0,0,28)
+)
+title.BackgroundTransparency = 0
+title.BackgroundColor3 = Color3.fromRGB(35,39,48)
+
+local function makeInput(placeholder,value,x,y,width)
+    local b = Instance.new("TextBox")
+    b.Parent = frame
+    b.Position = UDim2.fromOffset(x,y)
+    b.Size = UDim2.fromOffset(width,27)
+    b.BackgroundColor3 = Color3.fromRGB(43,47,57)
+    b.TextColor3 = Color3.new(1,1,1)
+    b.PlaceholderText = placeholder
+    b.Text = value
+    b.Font = Enum.Font.Gotham
+    b.TextSize = 11
+    b.BorderSizePixel = 0
+    return b
+end
+
+local xBox = makeInput("Character X","43",8,36,132)
+local yBox = makeInput("Character Y","25",150,36,132)
+local idBox = makeInput("Item ID","5175",8,69,274)
+local delayBox = makeInput("Delay (seconds)","0.1",8,102,274)
+
+local function makeButton(text,x,y,color)
+    local b = Instance.new("TextButton")
+    b.Parent = frame
+    b.Position = UDim2.fromOffset(x,y)
+    b.Size = UDim2.fromOffset(132,32)
+    b.BackgroundColor3 = color
+    b.TextColor3 = Color3.new(1,1,1)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 12
+    b.Text = text
+    return b
+end
+
+local left = makeButton(
+    "LEFT",8,138,
+    Color3.fromRGB(45,90,150)
+)
+
+local right = makeButton(
+    "RIGHT",150,138,
+    Color3.fromRGB(30,120,80)
+)
+
+local result = makeText(
+    frame,
+    "HennHub Ready",
+    UDim2.fromOffset(8,174),
+    UDim2.fromOffset(274,30)
+)
+result.TextWrapped = true
+
+-- DIRECTION
+local direction = 1
+local directionName = "RIGHT"
+
+local function updateSide(side)
+    local x = tonumber(xBox.Text)
+    local y = tonumber(yBox.Text)
+
+    if not x or not y then
+        result.Text = "Koordinat tidak valid"
+        return
+    end
+
+    direction = side == "RIGHT" and 1 or -1
+    directionName = side
+
+    local values = {}
+
+    for i = 1,3 do
+        local targetX = x + (direction * i)
+        values[i] = string.format("%d,%d",targetX,y)
+    end
+
+    result.Text = side .. ": " .. table.concat(values," | ")
+end
+
+left.MouseButton1Click:Connect(function()
+    updateSide("LEFT")
+end)
+
+right.MouseButton1Click:Connect(function()
+    updateSide("RIGHT")
+end)
+
+-- AUTO PLACE / PUNCH
+local function makeAuto(name,x,y,action)
+    local active = false
+    local runId = 0
+
+    local button = makeButton(
+        name .. " : OFF",
+        x,y,
+        Color3.fromRGB(55,59,69)
+    )
+
+    local function setButton(state)
+        button.Text = name .. (state and " : ON" or " : OFF")
+        button.BackgroundColor3 = state
+            and Color3.fromRGB(20,130,80)
+            or Color3.fromRGB(55,59,69)
+    end
+
+    button.MouseButton1Click:Connect(function()
+        active = not active
+        runId = runId + 1
+
+        local thisRun = runId
+        setButton(active)
+
+        if not active then
+            return
+        end
+
+        task.spawn(function()
+            while active and runId == thisRun do
+                local baseX = tonumber(xBox.Text)
+                local baseY = tonumber(yBox.Text)
+                local dir = direction
+
+                if not baseX or not baseY then
+                    result.Text = "Koordinat tidak valid"
+                    active = false
+                    setButton(false)
+                    break
+                end
+
+                for i = 1,3 do
+                    if not active or runId ~= thisRun then
+                        break
+                    end
+
+                    local targetX = baseX + (dir * i)
+                    local targetY = baseY
+
+                    local ok,err = pcall(function()
+                        action(targetX,targetY)
+                    end)
+
+                    if not ok then
+                        result.Text = "Error: " .. tostring(err)
+                        active = false
+                        setButton(false)
+                        break
+                    end
+
+                    result.Text = name .. " " ..
+                        directionName .. ": " ..
+                        targetX .. "," .. targetY
+
+                    local delayTime =
+                        tonumber(delayBox.Text) or 0.1
+
+                    task.wait(math.max(0.1,delayTime))
+                end
+            end
+
+            if runId == thisRun then
+                setButton(false)
+            end
+        end)
+    end)
+
+    return button
+end
+
+-- PLACE
+makeAuto("PLACE",8,210,function(targetX,targetY)
+    local id = tonumber(idBox.Text)
+    assert(id,"Item ID tidak valid")
+
+    Net:FireServer(
+        "place",
+        targetX,
+        targetY,
+        id
+    )
+end)
+
+-- PUNCH
+makeAuto("PUNCH",150,210,function(targetX,targetY)
+    Net:FireServer(
+        "use",
+        targetX,
+        targetY,
+        1
+    )
+end)
