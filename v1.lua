@@ -130,7 +130,7 @@ right.MouseButton1Click:Connect(function()
     updateSide("RIGHT")
 end)
 
--- POS MONITOR: baca arg Pos:FireServer() sebagai acuan tile
+-- POS MONITOR: pantau tile dari Pos:FireServer(x, y, ...)
 local PosRemote = ReplicatedStorage
     :WaitForChild("Sprout")
     :WaitForChild("Net")
@@ -138,7 +138,14 @@ local PosRemote = ReplicatedStorage
 
 local anchorX, anchorY = nil, nil
 local autoPlaceActive, autoPunchActive = false, false
-local stopBoth
+local placeControl, punchControl
+local stoppedByTileChange = false
+
+local function resetAnchorIfIdle()
+    if not autoPlaceActive and not autoPunchActive then
+        anchorX, anchorY = nil, nil
+    end
+end
 
 -- AUTO PLACE / PUNCH
 local function makeAuto(name,x,y,action)
@@ -167,8 +174,18 @@ local function makeAuto(name,x,y,action)
         else
             autoPunchActive = state
         end
-        if not autoPlaceActive and not autoPunchActive then
-            anchorX, anchorY = nil, nil
+        resetAnchorIfIdle()
+    end
+
+    local function forceStop()
+        -- Stop lokal loop, ubah state global, dan update tombol dalam satu fungsi.
+        active = false
+        runId = runId + 1
+        setButton(false)
+        if name == "PLACE" then
+            autoPlaceActive = false
+        else
+            autoPunchActive = false
         end
     end
 
@@ -178,15 +195,18 @@ local function makeAuto(name,x,y,action)
             return
         end
 
-        -- Saat fitur pertama kali dinyalakan, tunggu posisi Pos pertama
-        -- untuk menetapkan tile awal. Jika fitur lain sudah aktif, anchor dipakai bersama.
+        -- Klik ON setelah tile-change mengizinkan start baru dan anchor baru.
+        if not autoPlaceActive and not autoPunchActive then
+            stoppedByTileChange = false
+            anchorX, anchorY = nil, nil
+        end
         setActive(true)
 
         local thisRun = runId
         task.spawn(function()
-            while active and runId == thisRun do
+            while active and runId == thisRun and not stoppedByTileChange do
                 if anchorX == nil or anchorY == nil then
-                    task.wait(0.05)
+                    task.wait(0.03)
                 else
                     local baseX = tonumber(xBox.Text)
                     local baseY = tonumber(yBox.Text)
@@ -199,7 +219,9 @@ local function makeAuto(name,x,y,action)
                     end
 
                     for i = 1,3 do
-                        if not active or runId ~= thisRun then break end
+                        if not active or runId ~= thisRun or stoppedByTileChange then
+                            break
+                        end
 
                         local targetX = baseX + (dir * i)
                         local targetY = baseY
@@ -222,74 +244,55 @@ local function makeAuto(name,x,y,action)
         end)
     end)
 
-    -- Fungsi ini dipakai stopBoth untuk mematikan tombol secara visual juga.
     return {
-        stop = function() setActive(false) end,
+        stop = forceStop,
         isActive = function() return active end,
     }
 end
 
 -- PLACE
-local placeControl = makeAuto("PLACE",8,210,function(targetX,targetY)
+placeControl = makeAuto("PLACE",8,210,function(targetX,targetY)
     local id = tonumber(idBox.Text)
     assert(id,"Item ID tidak valid")
-
-    Net:FireServer(
-        "place",
-        targetX,
-        targetY,
-        id
-    )
+    Net:FireServer("place",targetX,targetY,id)
 end)
 
 -- PUNCH
-local punchControl = makeAuto("PUNCH",150,210,function(targetX,targetY)
-    Net:FireServer(
-        "use",
-        targetX,
-        targetY,
-        1
-    )
+punchControl = makeAuto("PUNCH",150,210,function(targetX,targetY)
+    Net:FireServer("use",targetX,targetY,1)
 end)
 
-
--- Matikan kedua fitur ketika tile dari arg Pos berubah.
-stopBoth = function()
+-- Matikan dua-duanya sekaligus, termasuk loop dan tampilan tombol.
+local function stopBoth()
+    if stoppedByTileChange then return end
+    stoppedByTileChange = true
+    autoPlaceActive = false
+    autoPunchActive = false
     if placeControl then placeControl.stop() end
     if punchControl then punchControl.stop() end
     anchorX, anchorY = nil, nil
-    result.Text = "Tile berubah - AUTO PLACE & PUNCH OFF"
+    result.Text = "Tile berubah - PLACE & PUNCH OFF"
 end
 
--- Hook Pos: pantau posisi karakter dari argumen Pos:FireServer(x, y, ...).
--- math.floor dipakai agar angka desimal diabaikan (contoh 50.7 menjadi tile 50).
+-- Hook posisi. Angka desimal diabaikan: 50.7 dihitung sebagai tile 50.
 if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" then
     local oldNamecall
     local hookFunction = function(self, ...)
         local method = getnamecallmethod()
 
-        if self == PosRemote and method == "FireServer" then
-            -- Abaikan panggilan dari executor bila checkcaller tersedia.
-            -- Jika checkcaller tidak tersedia, tetap pantau panggilan Pos.
-            local calledByExecutor = false
-            if type(checkcaller) == "function" then
-                local ok, value = pcall(checkcaller)
-                calledByExecutor = ok and value == true
-            end
+        if self == PosRemote and method == "FireServer"
+            and (autoPlaceActive or autoPunchActive) and not stoppedByTileChange then
+            local args = {...}
+            local rawX, rawY = tonumber(args[1]), tonumber(args[2])
 
-            if not calledByExecutor and (autoPlaceActive or autoPunchActive) then
-                local args = {...}
-                local rawX, rawY = tonumber(args[1]), tonumber(args[2])
-
-                if rawX and rawY then
-                    local tileX, tileY = math.floor(rawX), math.floor(rawY)
-
-                    if anchorX == nil or anchorY == nil then
-                        anchorX, anchorY = tileX, tileY
-                        result.Text = "Anchor tile: " .. tileX .. "," .. tileY
-                    elseif tileX ~= anchorX or tileY ~= anchorY then
-                        stopBoth()
-                    end
+            if rawX and rawY then
+                local tileX, tileY = math.floor(rawX), math.floor(rawY)
+                if anchorX == nil or anchorY == nil then
+                    anchorX, anchorY = tileX, tileY
+                    result.Text = "Anchor tile: " .. tileX .. "," .. tileY
+                elseif tileX ~= anchorX or tileY ~= anchorY then
+                    -- Panggil stopBoth tanpa membiarkan error memutus FireServer asli.
+                    pcall(stopBoth)
                 end
             end
         end
