@@ -16,8 +16,8 @@ gui.Parent = CoreGui
 
 local frame = Instance.new("Frame")
 frame.Parent = gui
-frame.Size = UDim2.fromOffset(290,280)
-frame.Position = UDim2.new(0.5,-145,0.5,-140)
+frame.Size = UDim2.fromOffset(250,185)
+frame.Position = UDim2.new(0.5,-125,0.5,-92)
 frame.BackgroundColor3 = Color3.fromRGB(25,27,33)
 frame.BorderSizePixel = 0
 frame.Active = true
@@ -40,7 +40,7 @@ local title = makeText(
     frame,
     "HennHub | Own A World",
     UDim2.fromOffset(0,0),
-    UDim2.new(1,0,0,28)
+    UDim2.new(1,0,0,24)
 )
 title.BackgroundTransparency = 0
 title.BackgroundColor3 = Color3.fromRGB(35,39,48)
@@ -60,16 +60,14 @@ local function makeInput(placeholder,value,x,y,width)
     return b
 end
 
-local xBox = makeInput("Character X","43",8,36,132)
-local yBox = makeInput("Character Y","25",150,36,132)
-local idBox = makeInput("Item ID","5175",8,69,274)
-local delayBox = makeInput("Delay (seconds)","0.1",8,102,274)
+local idBox = makeInput("Item ID","5175",8,30,113)
+local delayBox = makeInput("Delay (seconds)","0.1",129,30,113)
 
 local function makeButton(text,x,y,color)
     local b = Instance.new("TextButton")
     b.Parent = frame
     b.Position = UDim2.fromOffset(x,y)
-    b.Size = UDim2.fromOffset(132,32)
+    b.Size = UDim2.fromOffset(113,27)
     b.BackgroundColor3 = color
     b.TextColor3 = Color3.new(1,1,1)
     b.Font = Enum.Font.GothamBold
@@ -79,33 +77,85 @@ local function makeButton(text,x,y,color)
 end
 
 local left = makeButton(
-    "LEFT",8,138,
+    "LEFT",8,82,
     Color3.fromRGB(45,90,150)
 )
 
 local right = makeButton(
-    "RIGHT",150,138,
+    "RIGHT",129,82,
     Color3.fromRGB(30,120,80)
 )
 
 local result = makeText(
     frame,
-    "HennHub Ready",
-    UDim2.fromOffset(8,174),
-    UDim2.fromOffset(274,30)
+    "HennHub Ready | posisi otomatis",
+    UDim2.fromOffset(8,113),
+    UDim2.fromOffset(234,30)
 )
 result.TextWrapped = true
+
+-- LIVE WORLD COORDINATES (captured from Pos:FireServer)
+local posRemote = ReplicatedStorage
+    :WaitForChild("Sprout")
+    :WaitForChild("Net")
+    :WaitForChild("Pos")
+
+local coordLabel = makeText(
+    frame,
+    "X: --      Y: --",
+    UDim2.fromOffset(8,56),
+    UDim2.fromOffset(234,20)
+)
+coordLabel.TextSize = 12
+coordLabel.TextColor3 = Color3.fromRGB(120,220,170)
+
+-- Live coordinates captured from outgoing Pos remote calls.
+local currentX, currentY = nil, nil
+
+-- Monitor outgoing Pos remote calls. Requires executor hook support.
+local hookOK, hookErr = pcall(function()
+    assert(type(hookmetamethod) == "function", "hookmetamethod tidak tersedia")
+    assert(type(getnamecallmethod) == "function", "getnamecallmethod tidak tersedia")
+
+    local oldNamecall
+    local hook = function(self, ...)
+        local method = getnamecallmethod()
+        if self == posRemote and method == "FireServer" then
+            local args = {...}
+            local rawX = tonumber(args[1])
+            local rawY = tonumber(args[2])
+            if rawX and rawY then
+                currentX, currentY = math.floor(rawX), math.floor(rawY)
+                coordLabel.Text = string.format(
+                    "X: %d      Y: %d",
+                    currentX,
+                    currentY
+                )
+            end
+        end
+        return oldNamecall(self, ...)
+    end
+
+    if type(newcclosure) == "function" then
+        hook = newcclosure(hook)
+    end
+    oldNamecall = hookmetamethod(game, "__namecall", hook)
+end)
+
+if not hookOK then
+    coordLabel.Text = "X/Y: monitor unavailable"
+    result.Text = "Pos monitor gagal: " .. tostring(hookErr)
+end
 
 -- DIRECTION
 local direction = 1
 local directionName = "RIGHT"
 
 local function updateSide(side)
-    local x = tonumber(xBox.Text)
-    local y = tonumber(yBox.Text)
+    local x, y = currentX, currentY
 
-    if not x or not y then
-        result.Text = "Koordinat tidak valid"
+    if x == nil or y == nil then
+        result.Text = "Menunggu koordinat dari Pos..."
         return
     end
 
@@ -130,24 +180,6 @@ right.MouseButton1Click:Connect(function()
     updateSide("RIGHT")
 end)
 
--- POS MONITOR: pantau tile dari Pos:FireServer(x, y, ...)
-local PosRemote = ReplicatedStorage
-    :WaitForChild("Sprout")
-    :WaitForChild("Net")
-    :WaitForChild("Pos")
-
-local anchorX, anchorY = nil, nil
-local lastTileX, lastTileY = nil, nil
-local autoPlaceActive, autoPunchActive = false, false
-local placeControl, punchControl
-local stoppedByTileChange = false
-
-local function resetAnchorIfIdle()
-    if not autoPlaceActive and not autoPunchActive then
-        anchorX, anchorY = nil, nil
-    end
-end
-
 -- AUTO PLACE / PUNCH
 local function makeAuto(name,x,y,action)
     local active = false
@@ -166,161 +198,86 @@ local function makeAuto(name,x,y,action)
             or Color3.fromRGB(55,59,69)
     end
 
-    local function setActive(state)
-        active = state
-        runId = runId + 1
-        setButton(state)
-        if name == "PLACE" then
-            autoPlaceActive = state
-        else
-            autoPunchActive = state
-        end
-        resetAnchorIfIdle()
-    end
-
-    local function forceStop()
-        -- Stop lokal loop, ubah state global, dan update tombol dalam satu fungsi.
-        active = false
-        runId = runId + 1
-        setButton(false)
-        if name == "PLACE" then
-            autoPlaceActive = false
-        else
-            autoPunchActive = false
-        end
-    end
-
     button.MouseButton1Click:Connect(function()
-        if active then
-            setActive(false)
+        active = not active
+        runId = runId + 1
+
+        local thisRun = runId
+        setButton(active)
+
+        if not active then
             return
         end
 
-        -- Klik ON setelah tile-change mengizinkan start baru dan anchor baru.
-        if not autoPlaceActive and not autoPunchActive then
-            stoppedByTileChange = false
-            -- Pakai posisi terakhir yang sudah tertangkap, agar loop tidak
-            -- menunggu posisi yang mungkin baru dikirim setelah karakter bergerak.
-            anchorX, anchorY = lastTileX, lastTileY
-        end
-        setActive(true)
-
-        local thisRun = runId
         task.spawn(function()
-            while active and runId == thisRun and not stoppedByTileChange do
-                if anchorX == nil or anchorY == nil then
-                    task.wait(0.03)
-                else
-                    local baseX = tonumber(xBox.Text)
-                    local baseY = tonumber(yBox.Text)
-                    local dir = direction
+            while active and runId == thisRun do
+                local baseX, baseY = currentX, currentY
+                local dir = direction
 
-                    if not baseX or not baseY then
-                        result.Text = "Koordinat tidak valid"
-                        setActive(false)
+                if baseX == nil or baseY == nil then
+                    result.Text = "Menunggu koordinat dari Pos..."
+                    task.wait(0.2)
+                    continue
+                end
+
+                for i = 1,3 do
+                    if not active or runId ~= thisRun then
                         break
                     end
 
-                    for i = 1,3 do
-                        if not active or runId ~= thisRun or stoppedByTileChange then
-                            break
-                        end
+                    local targetX = baseX + (dir * i)
+                    local targetY = baseY
 
-                        local targetX = baseX + (dir * i)
-                        local targetY = baseY
-                        local ok,err = pcall(function()
-                            action(targetX,targetY)
-                        end)
+                    local ok,err = pcall(function()
+                        action(targetX,targetY)
+                    end)
 
-                        if not ok then
-                            result.Text = "Error: " .. tostring(err)
-                            setActive(false)
-                            break
-                        end
-
-                        result.Text = name .. " " .. directionName .. ": " .. targetX .. "," .. targetY
-                        local delayTime = tonumber(delayBox.Text) or 0.1
-                        task.wait(math.max(0.1,delayTime))
+                    if not ok then
+                        result.Text = "Error: " .. tostring(err)
+                        active = false
+                        setButton(false)
+                        break
                     end
+
+                    result.Text = name .. " " ..
+                        directionName .. ": " ..
+                        targetX .. "," .. targetY
+
+                    local delayTime =
+                        tonumber(delayBox.Text) or 0.1
+
+                    task.wait(math.max(0.1,delayTime))
                 end
+            end
+
+            if runId == thisRun then
+                setButton(false)
             end
         end)
     end)
 
-    return {
-        stop = forceStop,
-        isActive = function() return active end,
-    }
+    return button
 end
 
 -- PLACE
-placeControl = makeAuto("PLACE",8,210,function(targetX,targetY)
+makeAuto("PLACE",8,151,function(targetX,targetY)
     local id = tonumber(idBox.Text)
     assert(id,"Item ID tidak valid")
-    Net:FireServer("place",targetX,targetY,id)
+
+    Net:FireServer(
+        "place",
+        targetX,
+        targetY,
+        id
+    )
 end)
 
 -- PUNCH
-punchControl = makeAuto("PUNCH",150,210,function(targetX,targetY)
-    Net:FireServer("use",targetX,targetY,1)
+makeAuto("PUNCH",129,151,function(targetX,targetY)
+    Net:FireServer(
+        "use",
+        targetX,
+        targetY,
+        1
+    )
 end)
-
--- Matikan dua-duanya sekaligus, termasuk loop dan tampilan tombol.
-local function stopBoth()
-    if stoppedByTileChange then return end
-    stoppedByTileChange = true
-    autoPlaceActive = false
-    autoPunchActive = false
-    if placeControl then placeControl.stop() end
-    if punchControl then punchControl.stop() end
-    anchorX, anchorY = nil, nil
-    result.Text = "Tile berubah - PLACE & PUNCH OFF"
-end
-
--- Hook posisi. Angka desimal diabaikan: 50.7 dihitung sebagai tile 50.
-if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" then
-    local oldNamecall
-    local hookFunction = function(self, ...)
-        local method = getnamecallmethod()
-
-        if self == PosRemote and method == "FireServer" then
-            local args = {...}
-            local rawX, rawY = tonumber(args[1]), tonumber(args[2])
-
-            if rawX and rawY then
-                local tileX, tileY = math.floor(rawX), math.floor(rawY)
-                -- Simpan posisi terakhir bahkan saat kedua fitur sedang OFF.
-                lastTileX, lastTileY = tileX, tileY
-
-                if (autoPlaceActive or autoPunchActive) and not stoppedByTileChange then
-                    if anchorX == nil or anchorY == nil then
-                        anchorX, anchorY = tileX, tileY
-                        result.Text = "Anchor tile: " .. tileX .. "," .. tileY
-                    elseif tileX ~= anchorX or tileY ~= anchorY then
-                        -- Panggil stopBoth tanpa membiarkan error memutus FireServer asli.
-                        pcall(stopBoth)
-                    end
-                end
-            end
-        end
-
-        return oldNamecall(self, ...)
-    end
-
-    local closure = hookFunction
-    if type(newcclosure) == "function" then
-        closure = newcclosure(hookFunction)
-    end
-
-    local ok, err = pcall(function()
-        oldNamecall = hookmetamethod(game, "__namecall", closure)
-    end)
-
-    if not ok then
-        result.Text = "Gagal pasang monitor Pos: " .. tostring(err)
-    else
-        result.Text = "HennHub Ready | Pos monitor ON"
-    end
-else
-    result.Text = "Executor tidak mendukung hook Pos"
-end
