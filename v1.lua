@@ -244,33 +244,35 @@ local function makeAuto(name,x,y,action)
                     continue
                 end
 
-                -- Target tepat pada koordinat Pos karakter (dibulatkan ke bawah).
-                -- Tidak memakai offset LEFT/RIGHT atau tiga tile di samping.
-                if not active or runId ~= thisRun then
-                    break
+                -- Target 3 tile dari koordinat Pos, sesuai arah LEFT/RIGHT.
+                for i = 1,3 do
+                    if not active or runId ~= thisRun then
+                        break
+                    end
+
+                    local targetX = baseX + (dir * i)
+                    local targetY = baseY
+
+                    local ok,err = pcall(function()
+                        action(targetX,targetY)
+                    end)
+
+                    if not ok then
+                        result.Text = "Error: " .. tostring(err)
+                        active = false
+                        setButton(false)
+                        break
+                    end
+
+                    result.Text = name .. " " ..
+                        directionName .. ": " ..
+                        targetX .. "," .. targetY
+
+                    local delayTime =
+                        tonumber(delayBox.Text) or 0.1
+
+                    task.wait(math.max(0.1,delayTime))
                 end
-
-                local targetX = baseX
-                local targetY = baseY
-
-                local ok,err = pcall(function()
-                    action(targetX,targetY)
-                end)
-
-                if not ok then
-                    result.Text = "Error: " .. tostring(err)
-                    active = false
-                    setButton(false)
-                    break
-                end
-
-                result.Text = name .. " CURRENT: " ..
-                    targetX .. "," .. targetY
-
-                local delayTime =
-                    tonumber(delayBox.Text) or 0.1
-
-                task.wait(math.max(0.1,delayTime))
             end
 
             if runId == thisRun then
