@@ -137,6 +137,7 @@ local PosRemote = ReplicatedStorage
     :WaitForChild("Pos")
 
 local anchorX, anchorY = nil, nil
+local lastTileX, lastTileY = nil, nil
 local autoPlaceActive, autoPunchActive = false, false
 local placeControl, punchControl
 local stoppedByTileChange = false
@@ -198,7 +199,9 @@ local function makeAuto(name,x,y,action)
         -- Klik ON setelah tile-change mengizinkan start baru dan anchor baru.
         if not autoPlaceActive and not autoPunchActive then
             stoppedByTileChange = false
-            anchorX, anchorY = nil, nil
+            -- Pakai posisi terakhir yang sudah tertangkap, agar loop tidak
+            -- menunggu posisi yang mungkin baru dikirim setelah karakter bergerak.
+            anchorX, anchorY = lastTileX, lastTileY
         end
         setActive(true)
 
@@ -280,19 +283,23 @@ if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" 
     local hookFunction = function(self, ...)
         local method = getnamecallmethod()
 
-        if self == PosRemote and method == "FireServer"
-            and (autoPlaceActive or autoPunchActive) and not stoppedByTileChange then
+        if self == PosRemote and method == "FireServer" then
             local args = {...}
             local rawX, rawY = tonumber(args[1]), tonumber(args[2])
 
             if rawX and rawY then
                 local tileX, tileY = math.floor(rawX), math.floor(rawY)
-                if anchorX == nil or anchorY == nil then
-                    anchorX, anchorY = tileX, tileY
-                    result.Text = "Anchor tile: " .. tileX .. "," .. tileY
-                elseif tileX ~= anchorX or tileY ~= anchorY then
-                    -- Panggil stopBoth tanpa membiarkan error memutus FireServer asli.
-                    pcall(stopBoth)
+                -- Simpan posisi terakhir bahkan saat kedua fitur sedang OFF.
+                lastTileX, lastTileY = tileX, tileY
+
+                if (autoPlaceActive or autoPunchActive) and not stoppedByTileChange then
+                    if anchorX == nil or anchorY == nil then
+                        anchorX, anchorY = tileX, tileY
+                        result.Text = "Anchor tile: " .. tileX .. "," .. tileY
+                    elseif tileX ~= anchorX or tileY ~= anchorY then
+                        -- Panggil stopBoth tanpa membiarkan error memutus FireServer asli.
+                        pcall(stopBoth)
+                    end
                 end
             end
         end
