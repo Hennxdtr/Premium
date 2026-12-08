@@ -188,7 +188,7 @@ local function updateSide(side)
 
     local values = {}
 
-    for i = 1,3 do
+    for i = 0,2 do
         local targetX = x + (direction * i)
         values[i] = string.format("%d,%d",targetX,y)
     end
@@ -244,8 +244,8 @@ local function makeAuto(name,x,y,action)
                     continue
                 end
 
-                -- Target 3 tile dari koordinat Pos, sesuai arah LEFT/RIGHT.
-                for i = 1,3 do
+                -- Target 3 tile termasuk tile koordinat Pos karakter.
+                for i = 0,2 do
                     if not active or runId ~= thisRun then
                         break
                     end
