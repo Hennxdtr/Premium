@@ -261,19 +261,29 @@ stopBoth = function()
     result.Text = "Tile berubah - AUTO PLACE & PUNCH OFF"
 end
 
--- Delta/executor harus mendukung hookmetamethod, getnamecallmethod, checkcaller.
+-- Hook Pos: pantau posisi karakter dari argumen Pos:FireServer(x, y, ...).
+-- math.floor dipakai agar angka desimal diabaikan (contoh 50.7 menjadi tile 50).
 if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" then
     local oldNamecall
-    oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+    local hookFunction = function(self, ...)
         local method = getnamecallmethod()
-        local args = {...}
 
-        if self == PosRemote and method == "FireServer" and not checkcaller() then
-            local rawX, rawY = tonumber(args[1]), tonumber(args[2])
-            if rawX and rawY then
-                local tileX, tileY = math.floor(rawX), math.floor(rawY)
+        if self == PosRemote and method == "FireServer" then
+            -- Abaikan panggilan dari executor bila checkcaller tersedia.
+            -- Jika checkcaller tidak tersedia, tetap pantau panggilan Pos.
+            local calledByExecutor = false
+            if type(checkcaller) == "function" then
+                local ok, value = pcall(checkcaller)
+                calledByExecutor = ok and value == true
+            end
 
-                if autoPlaceActive or autoPunchActive then
+            if not calledByExecutor and (autoPlaceActive or autoPunchActive) then
+                local args = {...}
+                local rawX, rawY = tonumber(args[1]), tonumber(args[2])
+
+                if rawX and rawY then
+                    local tileX, tileY = math.floor(rawX), math.floor(rawY)
+
                     if anchorX == nil or anchorY == nil then
                         anchorX, anchorY = tileX, tileY
                         result.Text = "Anchor tile: " .. tileX .. "," .. tileY
@@ -285,7 +295,22 @@ if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" 
         end
 
         return oldNamecall(self, ...)
+    end
+
+    local closure = hookFunction
+    if type(newcclosure) == "function" then
+        closure = newcclosure(hookFunction)
+    end
+
+    local ok, err = pcall(function()
+        oldNamecall = hookmetamethod(game, "__namecall", closure)
     end)
+
+    if not ok then
+        result.Text = "Gagal pasang monitor Pos: " .. tostring(err)
+    else
+        result.Text = "HennHub Ready | Pos monitor ON"
+    end
 else
     result.Text = "Executor tidak mendukung hook Pos"
 end
