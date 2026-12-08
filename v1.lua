@@ -130,6 +130,16 @@ right.MouseButton1Click:Connect(function()
     updateSide("RIGHT")
 end)
 
+-- POS MONITOR: baca arg Pos:FireServer() sebagai acuan tile
+local PosRemote = ReplicatedStorage
+    :WaitForChild("Sprout")
+    :WaitForChild("Net")
+    :WaitForChild("Pos")
+
+local anchorX, anchorY = nil, nil
+local autoPlaceActive, autoPunchActive = false, false
+local stopBoth
+
 -- AUTO PLACE / PUNCH
 local function makeAuto(name,x,y,action)
     local active = false
@@ -148,71 +158,79 @@ local function makeAuto(name,x,y,action)
             or Color3.fromRGB(55,59,69)
     end
 
-    button.MouseButton1Click:Connect(function()
-        active = not active
+    local function setActive(state)
+        active = state
         runId = runId + 1
+        setButton(state)
+        if name == "PLACE" then
+            autoPlaceActive = state
+        else
+            autoPunchActive = state
+        end
+        if not autoPlaceActive and not autoPunchActive then
+            anchorX, anchorY = nil, nil
+        end
+    end
 
-        local thisRun = runId
-        setButton(active)
-
-        if not active then
+    button.MouseButton1Click:Connect(function()
+        if active then
+            setActive(false)
             return
         end
 
+        -- Saat fitur pertama kali dinyalakan, tunggu posisi Pos pertama
+        -- untuk menetapkan tile awal. Jika fitur lain sudah aktif, anchor dipakai bersama.
+        setActive(true)
+
+        local thisRun = runId
         task.spawn(function()
             while active and runId == thisRun do
-                local baseX = tonumber(xBox.Text)
-                local baseY = tonumber(yBox.Text)
-                local dir = direction
+                if anchorX == nil or anchorY == nil then
+                    task.wait(0.05)
+                else
+                    local baseX = tonumber(xBox.Text)
+                    local baseY = tonumber(yBox.Text)
+                    local dir = direction
 
-                if not baseX or not baseY then
-                    result.Text = "Koordinat tidak valid"
-                    active = false
-                    setButton(false)
-                    break
-                end
-
-                for i = 1,3 do
-                    if not active or runId ~= thisRun then
+                    if not baseX or not baseY then
+                        result.Text = "Koordinat tidak valid"
+                        setActive(false)
                         break
                     end
 
-                    local targetX = baseX + (dir * i)
-                    local targetY = baseY
+                    for i = 1,3 do
+                        if not active or runId ~= thisRun then break end
 
-                    local ok,err = pcall(function()
-                        action(targetX,targetY)
-                    end)
+                        local targetX = baseX + (dir * i)
+                        local targetY = baseY
+                        local ok,err = pcall(function()
+                            action(targetX,targetY)
+                        end)
 
-                    if not ok then
-                        result.Text = "Error: " .. tostring(err)
-                        active = false
-                        setButton(false)
-                        break
+                        if not ok then
+                            result.Text = "Error: " .. tostring(err)
+                            setActive(false)
+                            break
+                        end
+
+                        result.Text = name .. " " .. directionName .. ": " .. targetX .. "," .. targetY
+                        local delayTime = tonumber(delayBox.Text) or 0.1
+                        task.wait(math.max(0.1,delayTime))
                     end
-
-                    result.Text = name .. " " ..
-                        directionName .. ": " ..
-                        targetX .. "," .. targetY
-
-                    local delayTime =
-                        tonumber(delayBox.Text) or 0.1
-
-                    task.wait(math.max(0.1,delayTime))
                 end
-            end
-
-            if runId == thisRun then
-                setButton(false)
             end
         end)
     end)
 
-    return button
+    -- Fungsi ini dipakai stopBoth untuk mematikan tombol secara visual juga.
+    return {
+        stop = function() setActive(false) end,
+        isActive = function() return active end,
+    }
 end
 
 -- PLACE
-makeAuto("PLACE",8,210,function(targetX,targetY)
+local placeControl = makeAuto("PLACE",8,210,function(targetX,targetY)
     local id = tonumber(idBox.Text)
     assert(id,"Item ID tidak valid")
 
@@ -225,7 +243,7 @@ makeAuto("PLACE",8,210,function(targetX,targetY)
 end)
 
 -- PUNCH
-makeAuto("PUNCH",150,210,function(targetX,targetY)
+local punchControl = makeAuto("PUNCH",150,210,function(targetX,targetY)
     Net:FireServer(
         "use",
         targetX,
@@ -233,3 +251,41 @@ makeAuto("PUNCH",150,210,function(targetX,targetY)
         1
     )
 end)
+
+
+-- Matikan kedua fitur ketika tile dari arg Pos berubah.
+stopBoth = function()
+    if placeControl then placeControl.stop() end
+    if punchControl then punchControl.stop() end
+    anchorX, anchorY = nil, nil
+    result.Text = "Tile berubah - AUTO PLACE & PUNCH OFF"
+end
+
+-- Delta/executor harus mendukung hookmetamethod, getnamecallmethod, checkcaller.
+if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" then
+    local oldNamecall
+    oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+        local method = getnamecallmethod()
+        local args = {...}
+
+        if self == PosRemote and method == "FireServer" and not checkcaller() then
+            local rawX, rawY = tonumber(args[1]), tonumber(args[2])
+            if rawX and rawY then
+                local tileX, tileY = math.floor(rawX), math.floor(rawY)
+
+                if autoPlaceActive or autoPunchActive then
+                    if anchorX == nil or anchorY == nil then
+                        anchorX, anchorY = tileX, tileY
+                        result.Text = "Anchor tile: " .. tileX .. "," .. tileY
+                    elseif tileX ~= anchorX or tileY ~= anchorY then
+                        stopBoth()
+                    end
+                end
+            end
+        end
+
+        return oldNamecall(self, ...)
+    end)
+else
+    result.Text = "Executor tidak mendukung hook Pos"
+end
