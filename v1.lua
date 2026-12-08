@@ -109,10 +109,10 @@ local coordLabel = makeText(
 coordLabel.TextSize = 12
 coordLabel.TextColor3 = Color3.fromRGB(120,220,170)
 
--- Live coordinates captured from outgoing Pos remote calls.
 local currentX, currentY = nil, nil
 
--- Monitor outgoing Pos remote calls. Requires executor hook support.
+-- Pantau pemanggilan Pos dari client. Cocokkan nama RemoteEvent agar
+-- tidak bergantung pada referensi instance yang persis sama.
 local hookOK, hookErr = pcall(function()
     assert(type(hookmetamethod) == "function", "hookmetamethod tidak tersedia")
     assert(type(getnamecallmethod) == "function", "getnamecallmethod tidak tersedia")
@@ -120,12 +120,16 @@ local hookOK, hookErr = pcall(function()
     local oldNamecall
     local hook = function(self, ...)
         local method = getnamecallmethod()
-        if self == posRemote and method == "FireServer" then
+
+        if method == "FireServer" and self.Name == "Pos"
+            and self:IsA("RemoteEvent") then
             local args = {...}
             local rawX = tonumber(args[1])
             local rawY = tonumber(args[2])
+
             if rawX and rawY then
-                currentX, currentY = math.floor(rawX), math.floor(rawY)
+                currentX = math.floor(rawX)
+                currentY = math.floor(rawY)
                 coordLabel.Text = string.format(
                     "X: %d      Y: %d",
                     currentX,
@@ -133,12 +137,14 @@ local hookOK, hookErr = pcall(function()
                 )
             end
         end
+
         return oldNamecall(self, ...)
     end
 
     if type(newcclosure) == "function" then
         hook = newcclosure(hook)
     end
+
     oldNamecall = hookmetamethod(game, "__namecall", hook)
 end)
 
