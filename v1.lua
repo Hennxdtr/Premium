@@ -109,10 +109,10 @@ local coordLabel = makeText(
 coordLabel.TextSize = 12
 coordLabel.TextColor3 = Color3.fromRGB(120,220,170)
 
+-- Capture outgoing Pos calls (RemoteSpy-style namecall monitoring).
 local currentX, currentY = nil, nil
+local posSeen = 0
 
--- Pantau pemanggilan Pos dari client. Cocokkan nama RemoteEvent agar
--- tidak bergantung pada referensi instance yang persis sama.
 local hookOK, hookErr = pcall(function()
     assert(type(hookmetamethod) == "function", "hookmetamethod tidak tersedia")
     assert(type(getnamecallmethod) == "function", "getnamecallmethod tidak tersedia")
@@ -121,20 +121,23 @@ local hookOK, hookErr = pcall(function()
     local hook = function(self, ...)
         local method = getnamecallmethod()
 
-        if method == "FireServer" and self.Name == "Pos"
-            and self:IsA("RemoteEvent") then
-            local args = {...}
-            local rawX = tonumber(args[1])
-            local rawY = tonumber(args[2])
+        -- Match by remote name only: avoid brittle Instance/parent checks.
+        if method == "FireServer" and typeof(self) == "Instance" then
+            local isPos = false
+            pcall(function()
+                isPos = self.Name == "Pos"
+            end)
 
-            if rawX and rawY then
-                currentX = math.floor(rawX)
-                currentY = math.floor(rawY)
-                coordLabel.Text = string.format(
-                    "X: %d      Y: %d",
-                    currentX,
-                    currentY
-                )
+            if isPos then
+                local args = {...}
+                local rawX = tonumber(args[1])
+                local rawY = tonumber(args[2])
+
+                if rawX and rawY then
+                    currentX = math.floor(rawX)
+                    currentY = math.floor(rawY)
+                    posSeen = posSeen + 1
+                end
             end
         end
 
@@ -146,11 +149,26 @@ local hookOK, hookErr = pcall(function()
     end
 
     oldNamecall = hookmetamethod(game, "__namecall", hook)
+    assert(type(oldNamecall) == "function", "hook gagal dipasang")
 end)
 
 if not hookOK then
     coordLabel.Text = "X/Y: monitor unavailable"
     result.Text = "Pos monitor gagal: " .. tostring(hookErr)
+else
+    task.spawn(function()
+        local lastSeen = 0
+        while gui.Parent do
+            if currentX ~= nil and currentY ~= nil then
+                coordLabel.Text = string.format("X: %d      Y: %d", currentX, currentY)
+                if posSeen ~= lastSeen then
+                    result.Text = "Pos terbaca | " .. tostring(posSeen) .. " update"
+                    lastSeen = posSeen
+                end
+            end
+            task.wait(0.1)
+        end
+    end)
 end
 
 -- DIRECTION
