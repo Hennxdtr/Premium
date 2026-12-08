@@ -16,7 +16,7 @@ gui.Parent = CoreGui
 
 local frame = Instance.new("Frame")
 frame.Parent = gui
-frame.Size = UDim2.fromOffset(290,310)
+frame.Size = UDim2.fromOffset(290,280)
 frame.Position = UDim2.new(0.5,-145,0.5,-140)
 frame.BackgroundColor3 = Color3.fromRGB(25,27,33)
 frame.BorderSizePixel = 0
@@ -95,55 +95,6 @@ local result = makeText(
     UDim2.fromOffset(274,30)
 )
 result.TextWrapped = true
-
--- LIVE WORLD COORDINATES (captured from Pos:FireServer)
-local posRemote = ReplicatedStorage
-    :WaitForChild("Sprout")
-    :WaitForChild("Net")
-    :WaitForChild("Pos")
-
-local coordLabel = makeText(
-    frame,
-    "WORLD X: --   Y: --",
-    UDim2.fromOffset(8,270),
-    UDim2.fromOffset(274,24)
-)
-coordLabel.TextSize = 12
-coordLabel.TextColor3 = Color3.fromRGB(120,220,170)
-
--- Monitor outgoing Pos remote calls. Requires executor hook support.
-local hookOK, hookErr = pcall(function()
-    assert(type(hookmetamethod) == "function", "hookmetamethod tidak tersedia")
-    assert(type(getnamecallmethod) == "function", "getnamecallmethod tidak tersedia")
-
-    local oldNamecall
-    local hook = function(self, ...)
-        local method = getnamecallmethod()
-        if self == posRemote and method == "FireServer" then
-            local args = {...}
-            local rawX = tonumber(args[1])
-            local rawY = tonumber(args[2])
-            if rawX and rawY then
-                coordLabel.Text = string.format(
-                    "WORLD X: %d   Y: %d",
-                    math.floor(rawX),
-                    math.floor(rawY)
-                )
-            end
-        end
-        return oldNamecall(self, ...)
-    end
-
-    if type(newcclosure) == "function" then
-        hook = newcclosure(hook)
-    end
-    oldNamecall = hookmetamethod(game, "__namecall", hook)
-end)
-
-if not hookOK then
-    coordLabel.Text = "WORLD X/Y: monitor unavailable"
-    result.Text = "Pos monitor gagal: " .. tostring(hookErr)
-end
 
 -- DIRECTION
 local direction = 1
